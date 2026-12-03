@@ -11,12 +11,19 @@ A single native event object must not be interpreted repeatedly by the
 original WebView. New key presses and normal auto-repeat while holding
 a key remain separate events.
 
-The guard has two parts:
+The guard has three parts:
 
 - When the WebView has focus, key redispatch bypasses Flutter's deferred
   queue; repeated delivery of the same event object is stopped at this boundary.
 - While a native command executes, the original event is prevented from
   re-entering its WebView. The command context is cleared afterward.
+- Unhandled `keyDown:` events forwarded from a focused WebView do not trigger
+  `NSBeep()` at the window's `noResponder(for:)` boundary: unmodified or
+  Shift-only keys check window-level `performKeyEquivalent(with:)` for sibling
+  native controls without entering AppKit's main-menu lookup (avoiding false
+  matches on Globe/Function shortcuts such as 🌐F/🌐E), while modified keys
+  (`⌘`, `⌃`, `⌥`, 🌐/`.function`) keep running `NSWindow.keyDown:` and suppress
+  `NSBeep()` at `noResponder(for:)`.
 
 There is no shortcut-specific list, debounce, WKWebView method swizzling,
 or JavaScript filter in the application. The package does not depend on
@@ -134,6 +141,9 @@ test, not successful protection by the guard.
   but custom handlers in its ancestors require separate verification.
 - In the integrating application, separately test held keys, focus changes,
   text editing, and system dialogs.
+- While a WebView has focus, unmodified or Shift-only keys declined by WebKit
+  do not trigger modifier-free main-menu items or AppKit's native keyboard-UI
+  focus escape out of the WebView.
 
 ## Removal
 
